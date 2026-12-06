@@ -30,7 +30,11 @@ function trayImage() {
   return nativeImage.createFromBitmap(buffer, { width: size, height: size });
 }
 
-export function createPresence(initial: PetSettings, broadcast: (settings: PetSettings) => void): Presence {
+export function createPresence(
+  initial: PetSettings,
+  broadcast: (settings: PetSettings) => void,
+  onOpenAiConfig?: () => void,
+): Presence {
   let settings = initial;
   let tray: Tray | null = null;
 
@@ -74,6 +78,7 @@ export function createPresence(initial: PetSettings, broadcast: (settings: PetSe
     tray.on("click", () => reveal());
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: "打开刘看山", click: () => reveal() },
+      { label: "模型设置", click: () => { reveal(); onOpenAiConfig?.(); } },
       { label: "退出", click: () => app.quit() },
     ]));
   } catch (error) {
@@ -106,7 +111,11 @@ export function createPresence(initial: PetSettings, broadcast: (settings: PetSe
         },
       ];
       if (tray) template.push({ label: "隐藏到托盘", click: () => void hideToTray() });
-      template.push({ type: "separator" }, { label: "退出", click: () => app.quit() });
+      template.push(
+        { label: "模型设置", click: () => { reveal(); onOpenAiConfig?.(); } },
+        { type: "separator" },
+        { label: "退出", click: () => app.quit() },
+      );
       Menu.buildFromTemplate(template).popup({ window });
     },
     hideToTray,

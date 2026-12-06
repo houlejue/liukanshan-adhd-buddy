@@ -2,5 +2,18 @@
   "baseUrl": "https://api.openai.com/v1",
   "apiKey": "",
   "model": "gpt-4o-mini",
+  "apiFormat": "responses",
+  "stream": true,
+  "supportsThinking": false,
+  "reasoningEffort": "none",
+  "reasoningEfforts": [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+  ],
+  "contextWindow": 128000,
+  "maxOutputTokens": 4096,
   "demoMode": false
 }

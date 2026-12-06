@@ -54,11 +54,17 @@ export type ChatTool =
   | (ChatAction & { message: string })
   | { tool: "choose"; message: string; options: ChatChoice[] };
 
+export interface ChatHistoryItem {
+  role: "user" | "assistant";
+  content: string;
+}
+
 export interface ChatRouteInput {
   text: string;
   taskTitle: string;
   currentStep: string;
   focusRunning: boolean;
+  history?: ChatHistoryItem[];
 }
 
 export function readAction(tool: unknown, args: unknown): ChatAction | null {

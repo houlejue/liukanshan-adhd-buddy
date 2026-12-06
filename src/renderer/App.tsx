@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { formatTimer } from "../shared/timer";
-import type { Pose } from "../shared/types";
+import type { AiConfigSummary, Pose } from "../shared/types";
+import { AiConfigPanel } from "./components/AiConfigPanel";
 import { Buddy } from "./components/Buddy";
 import { ChatPanel } from "./components/ChatPanel";
 import { useTaskStore } from "./hooks/useTaskStore";
@@ -24,7 +25,42 @@ export function App() {
   const timer = useTimerStore(store.expanded);
   const session = timer.view.session;
   const [systemStill, setSystemStill] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [aiConfig, setAiConfig] = useState<AiConfigSummary | null>(null);
   const still = store.settings.reduceMotion || store.settings.doNotDisturb || systemStill;
+  const { openExpanded } = store;
+
+  useEffect(() => {
+    const bridge = window.desktopBuddy;
+    if (!bridge) return;
+    let mounted = true;
+    void bridge.loadAiConfig().then((summary) => {
+      if (mounted) setAiConfig(summary);
+    }).catch(() => undefined);
+    const unsubscribe = bridge.onOpenAiConfig(() => {
+      openExpanded();
+      setConfigOpen(true);
+    });
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, [openExpanded]);
+
+  useEffect(() => {
+    if (!configOpen) return;
+    let mounted = true;
+    void window.desktopBuddy?.loadAiConfig().then((summary) => {
+      if (mounted) setAiConfig(summary);
+    }).catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, [configOpen]);
+
+  useEffect(() => {
+    if (!store.expanded) setConfigOpen(false);
+  }, [store.expanded]);
   const timerTag = session?.status === "elapsed" ? "时间到了" : session
     ? `${session.status === "paused" ? "已暂停 " : session.phase === "break" ? "休息 " : ""}${formatTimer(session.remainingMs)}`
     : null;
@@ -40,11 +76,15 @@ export function App() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
+      if (configOpen) {
+        setConfigOpen(false);
+        return;
+      }
       store.collapseChat();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [store.expanded, store.collapseChat]);
+  }, [store.expanded, store.collapseChat, configOpen]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -55,15 +95,65 @@ export function App() {
 
   return (
     <div className="stage">
-      {store.expanded && (
+      {store.expanded && (configOpen ? (
+        <AiConfigPanel
+          summary={aiConfig}
+          onSave={async (input) => {
+            if (!window.desktopBuddy) throw new Error("请在桌面窗口里保存设置。");
+            const next = await window.desktopBuddy.saveAiConfig(input);
+            setAiConfig(next);
+            return next;
+          }}
+          onTest={(input) => {
+            if (!window.desktopBuddy) {
+              return Promise.resolve({ ok: false, endpoint: "", message: "请在桌面窗口里测试连接。" });
+            }
+            return window.desktopBuddy.testAiConfig(input);
+          }}
+          onSwitchProfile={async (profileId) => {
+            if (!window.desktopBuddy) throw new Error("请在桌面窗口里切换配置。");
+            const next = await window.desktopBuddy.switchAiProfile(profileId);
+            setAiConfig(next);
+            return next;
+          }}
+          onDeleteProfile={async (profileId) => {
+            if (!window.desktopBuddy) throw new Error("请在桌面窗口里删除配置。");
+            const next = await window.desktopBuddy.deleteAiProfile(profileId);
+            setAiConfig(next);
+            return next;
+          }}
+          onBack={() => setConfigOpen(false)}
+        />
+      ) : (
         <ChatPanel
           lines={store.chatLines}
           timerText={timerText}
           busy={store.chatBusy}
+          aiConfig={aiConfig}
           onSubmit={(text) => void store.submitChat(text)}
           onChoose={(option) => void store.chooseChat(option)}
+          onSwitchProfile={(profileId) => {
+            void window.desktopBuddy?.switchAiProfile(profileId).then(setAiConfig).catch(() => undefined);
+          }}
+          onSelectEffort={(nextEffort) => {
+            if (!aiConfig || !window.desktopBuddy) return;
+            void window.desktopBuddy.saveAiConfig({
+              profileId: aiConfig.activeProfileId,
+              profileName: aiConfig.activeProfileName,
+              baseUrl: aiConfig.baseUrl,
+              model: aiConfig.model,
+              apiFormat: aiConfig.apiFormat,
+              stream: aiConfig.stream,
+              supportsThinking: aiConfig.supportsThinking,
+              reasoningEffort: nextEffort,
+              reasoningEfforts: aiConfig.reasoningEfforts,
+              contextWindow: aiConfig.contextWindow,
+              maxOutputTokens: aiConfig.maxOutputTokens,
+            }).then(setAiConfig).catch(() => undefined);
+          }}
+          onOpenConfig={() => setConfigOpen(true)}
         />
-      )}
+      ))}
       {!store.expanded && !still && !store.settings.doNotDisturb && !store.settings.hidden && store.reminderBubble && (
         <span className="timer-bubble reminder-bubble" aria-hidden="true">{store.reminderBubble}</span>
       )}

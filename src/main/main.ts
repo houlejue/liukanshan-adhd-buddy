@@ -46,9 +46,13 @@ if (!gotLock) {
     const ticker = setInterval(() => timer.tick(), 250);
 
     const settings = await loadSettings();
-    const presence = createPresence(settings, (next) => {
-      send(IPC_CHANNELS.settingsUpdated, next);
-    });
+    const presence = createPresence(
+      settings,
+      (next) => {
+        send(IPC_CHANNELS.settingsUpdated, next);
+      },
+      () => send(IPC_CHANNELS.aiOpenConfig, undefined),
+    );
     const reminders = createReminderService({
       filePath: path.join(app.getPath("userData"), "reminders.json"),
       settings: () => presence.getSettings(),

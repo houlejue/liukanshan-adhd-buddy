@@ -241,6 +241,7 @@ export function useTaskStore() {
   const [planWish, setPlanWish] = useState("");
   const [planReady, setPlanReady] = useState<DayPlan | null>(null);
   const [chatLines, setChatLines] = useState<ChatLine[]>([]);
+  const chatLinesRef = useRef<ChatLine[]>([]);
   const [chatBusy, setChatBusy] = useState(false);
   const [tray, setTray] = useState(false);
   const stateRef = useRef<AppState | null>(null);
@@ -980,7 +981,9 @@ export function useTaskStore() {
 
   const pushLine = (line: ChatDraft) => {
     const next = { ...line, id: newId() } as ChatLine;
-    setChatLines((items) => [...items, next].slice(-40));
+    const updated = [...chatLinesRef.current, next].slice(-40);
+    chatLinesRef.current = updated;
+    setChatLines(updated);
   };
 
   const reminderIso = (value: string): string | null => {
@@ -1189,6 +1192,13 @@ export function useTaskStore() {
     chatLock.current = true;
     setChatBusy(true);
     try {
+      const history = chatLinesRef.current
+        .filter((line): line is Extract<ChatLine, { kind: "text" }> => line.kind === "text")
+        .slice(-20)
+        .map((line) => ({
+          role: line.role === "user" ? ("user" as const) : ("assistant" as const),
+          content: line.text,
+        }));
       pushLine({ kind: "text", role: "user", text: trimmed });
       if (!bridge) {
         pushLine({ kind: "text", role: "buddy", text: "请在桌面窗口里使用刘看山。" });
@@ -1202,6 +1212,7 @@ export function useTaskStore() {
           taskTitle: current?.title ?? "",
           currentStep: current?.currentStep ?? "",
           focusRunning,
+          history,
         });
       } catch {
         routed = null;
@@ -1709,6 +1720,7 @@ export function useTaskStore() {
     submitChat,
     chooseChat,
     collapseChat: () => setExpanded(false),
+    openExpanded: () => setExpanded(true),
     settings,
     expanded: expanded === true,
     openFromPet,

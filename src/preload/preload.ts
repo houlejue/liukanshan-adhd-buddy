@@ -3,7 +3,19 @@ import type { IpcRendererEvent } from "electron";
 import type { ChatRouteInput, ChatTool } from "../shared/chat-tool";
 import type { Reminder, ReminderCue } from "../shared/reminders";
 import type { TimerUpdate } from "../shared/timer";
-import type { AppState, BuddyState, DesktopBuddyApi, LoadResult, PetSettings, ProposeStepInput, WindowLayout } from "../shared/types";
+import type {
+  AiConfigSummary,
+  AppState,
+  BuddyState,
+  DesktopBuddyApi,
+  LoadResult,
+  PetSettings,
+  ProposeStepInput,
+  SaveAiConfigInput,
+  TestAiConfigInput,
+  TestAiConfigResult,
+  WindowLayout,
+} from "../shared/types";
 
 const IPC_CHANNELS = {
   stateLoad: "state:load",
@@ -12,6 +24,12 @@ const IPC_CHANNELS = {
   aiRouteChat: "ai:route-chat",
   aiShrinkStep: "ai:shrink-step",
   aiUnstick: "ai:unstick",
+  aiConfigLoad: "ai:config-load",
+  aiConfigSave: "ai:config-save",
+  aiConfigTest: "ai:config-test",
+  aiProfileSwitch: "ai:profile-switch",
+  aiProfileDelete: "ai:profile-delete",
+  aiOpenConfig: "ai:open-config",
   buddySetState: "buddy:set-state",
   timerGet: "timer:get",
   timerCommand: "timer:command",
@@ -41,6 +59,16 @@ const api: DesktopBuddyApi = {
   routeChat: (input: ChatRouteInput) => ipcRenderer.invoke(IPC_CHANNELS.aiRouteChat, input) as Promise<ChatTool | null>,
   shrinkStep: (input: ProposeStepInput) => ipcRenderer.invoke(IPC_CHANNELS.aiShrinkStep, input),
   unstick: (input: ProposeStepInput) => ipcRenderer.invoke(IPC_CHANNELS.aiUnstick, input),
+  loadAiConfig: () => ipcRenderer.invoke(IPC_CHANNELS.aiConfigLoad) as Promise<AiConfigSummary>,
+  saveAiConfig: (input: SaveAiConfigInput) => ipcRenderer.invoke(IPC_CHANNELS.aiConfigSave, input) as Promise<AiConfigSummary>,
+  testAiConfig: (input: TestAiConfigInput) => ipcRenderer.invoke(IPC_CHANNELS.aiConfigTest, input) as Promise<TestAiConfigResult>,
+  switchAiProfile: (profileId: string) => ipcRenderer.invoke(IPC_CHANNELS.aiProfileSwitch, profileId) as Promise<AiConfigSummary>,
+  deleteAiProfile: (profileId: string) => ipcRenderer.invoke(IPC_CHANNELS.aiProfileDelete, profileId) as Promise<AiConfigSummary>,
+  onOpenAiConfig: (listener) => {
+    const receive = () => listener();
+    ipcRenderer.on(IPC_CHANNELS.aiOpenConfig, receive);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.aiOpenConfig, receive);
+  },
   setBuddyState: (state: BuddyState) => ipcRenderer.invoke(IPC_CHANNELS.buddySetState, state),
   closePanel: () => ipcRenderer.invoke(IPC_CHANNELS.windowClosePanel),
   setLayout: (layout: WindowLayout) => ipcRenderer.invoke(IPC_CHANNELS.windowSetLayout, layout),

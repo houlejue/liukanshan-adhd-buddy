@@ -6,7 +6,7 @@
   "main": "dist/electron/main/main.js",
   "scripts": {
     "dev": "tsc -p tsconfig.electron.json && concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
-    "test": "tsc -p tsconfig.electron.json && node --test dist/electron/shared/task.test.js dist/electron/shared/intent.test.js dist/electron/shared/reminders.test.js dist/electron/shared/ambient.test.js dist/electron/shared/appearance.test.js dist/electron/shared/chat-tool.test.js dist/electron/shared/activity.test.js dist/electron/shared/day-plan.test.js dist/electron/main/services/ai-gateway.test.js dist/electron/main/services/timer-service.test.js dist/electron/main/services/task-decomposer/planner.test.js",
+    "test": "tsc -p tsconfig.electron.json && node --test dist/electron/shared/task.test.js dist/electron/shared/intent.test.js dist/electron/shared/reminders.test.js dist/electron/shared/ambient.test.js dist/electron/shared/appearance.test.js dist/electron/shared/chat-tool.test.js dist/electron/shared/activity.test.js dist/electron/shared/day-plan.test.js dist/electron/main/services/ai-config.test.js dist/electron/main/services/ai-gateway.test.js dist/electron/main/services/timer-service.test.js dist/electron/main/services/task-decomposer/planner.test.js",
     "build:electron": "tsc -p tsconfig.electron.json",
     "build:renderer": "vite build",
     "build": "tsc -p tsconfig.electron.json && vite build",

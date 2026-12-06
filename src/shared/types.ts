@@ -12,6 +12,94 @@ export type SuggestedAction = "start" | "continue" | "pause";
 
 export type AiSource = "model" | "fallback" | "demo";
 
+export type AiApiFormat = "responses" | "chat_completions" | "anthropic_messages";
+
+export type AiReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
+
+export interface AiProfileSummary {
+  id: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+  apiFormat: AiApiFormat;
+  stream: boolean;
+  supportsThinking: boolean;
+  reasoningEffort: AiReasoningEffort;
+  reasoningEfforts: AiReasoningEffort[];
+  contextWindow: number;
+  maxOutputTokens: number;
+  hasApiKey: boolean;
+  apiKeyMasked: string;
+}
+
+export interface AiConfigSummary {
+  activeProfileId: string;
+  activeProfileName: string;
+  baseUrl: string;
+  model: string;
+  apiFormat: AiApiFormat;
+  stream: boolean;
+  supportsThinking: boolean;
+  reasoningEffort: AiReasoningEffort;
+  reasoningEfforts: AiReasoningEffort[];
+  contextWindow: number;
+  maxOutputTokens: number;
+  demoMode: boolean;
+  hasApiKey: boolean;
+  apiKeyMasked: string;
+  configPath: string;
+  profiles: AiProfileSummary[];
+  envOverrides: {
+    baseUrl: boolean;
+    apiKey: boolean;
+    model: boolean;
+    apiFormat: boolean;
+    stream: boolean;
+    reasoningEffort: boolean;
+    contextWindow: boolean;
+    maxOutputTokens: boolean;
+    demoMode: boolean;
+  };
+}
+
+export interface SaveAiConfigInput {
+  profileId?: string;
+  profileName?: string;
+  baseUrl: string;
+  apiKey?: string;
+  clearApiKey?: boolean;
+  model: string;
+  apiFormat: AiApiFormat;
+  stream?: boolean;
+  supportsThinking?: boolean;
+  reasoningEffort?: AiReasoningEffort;
+  reasoningEfforts?: AiReasoningEffort[];
+  contextWindow?: number;
+  maxOutputTokens?: number;
+  demoMode?: boolean;
+}
+
+export interface TestAiConfigInput {
+  profileId?: string;
+  baseUrl: string;
+  apiKey?: string;
+  clearApiKey?: boolean;
+  model: string;
+  apiFormat: AiApiFormat;
+  stream?: boolean;
+  supportsThinking?: boolean;
+  reasoningEffort?: AiReasoningEffort;
+  contextWindow?: number;
+  maxOutputTokens?: number;
+}
+
+export interface TestAiConfigResult {
+  ok: boolean;
+  endpoint: string;
+  latencyMs?: number;
+  message: string;
+}
+
 export type WindowLayout = "collapsed" | "expanded";
 
 export const HELP_INTENTS = [
@@ -121,6 +209,12 @@ export interface DesktopBuddyApi {
   routeChat(input: ChatRouteInput): Promise<ChatTool | null>;
   shrinkStep(input: ProposeStepInput): Promise<AiStepResult>;
   unstick(input: ProposeStepInput): Promise<AiStepResult>;
+  loadAiConfig(): Promise<AiConfigSummary>;
+  saveAiConfig(input: SaveAiConfigInput): Promise<AiConfigSummary>;
+  testAiConfig(input: TestAiConfigInput): Promise<TestAiConfigResult>;
+  switchAiProfile(profileId: string): Promise<AiConfigSummary>;
+  deleteAiProfile(profileId: string): Promise<AiConfigSummary>;
+  onOpenAiConfig(listener: () => void): () => void;
   setBuddyState(state: BuddyState): Promise<void>;
   closePanel(): Promise<void>;
   setLayout(layout: WindowLayout): Promise<void>;

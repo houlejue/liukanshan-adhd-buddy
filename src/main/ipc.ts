@@ -1,10 +1,18 @@
 import { ipcMain } from "electron";
+import type { ChatHistoryItem } from "../shared/chat-tool";
 import { IPC_CHANNELS } from "../shared/ipc";
 import { timerCommandSchema, timerStep } from "../shared/timer";
 import type { AppState, BuddyState, StepMode, WindowLayout } from "../shared/types";
-import { appStateSchema, proposeStepSchema, readPetSettings } from "../shared/validators";
-import { loadAiConfig } from "./services/ai-config";
-import { createProposal, fallbackProposal, routeChat } from "./services/ai-gateway";
+import { appStateSchema, proposeStepSchema, readPetSettings, saveAiConfigSchema, testAiConfigSchema } from "../shared/validators";
+import {
+  deleteAiProfile,
+  getAiConfigSummary,
+  loadAiConfig,
+  resolveTestAiConfig,
+  saveAiConfig,
+  switchAiProfile,
+} from "./services/ai-config";
+import { createProposal, fallbackProposal, routeChat, testAiConnection } from "./services/ai-gateway";
 import { saveState } from "./services/storage-service";
 import { prepareForSave } from "./services/task-service";
 import { sameTaskMachine } from "../shared/task";
@@ -78,16 +86,53 @@ export function registerIpcHandlers(
   });
 
   ipcMain.handle(IPC_CHANNELS.aiProposeStep, (_event, payload: unknown) => propose("start", payload));
+  ipcMain.handle(IPC_CHANNELS.aiConfigLoad, () => getAiConfigSummary());
+  ipcMain.handle(IPC_CHANNELS.aiConfigSave, async (_event, payload: unknown) => {
+    const parsed = saveAiConfigSchema.safeParse(payload);
+    if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "配置没能保存，请检查输入");
+    return saveAiConfig(parsed.data);
+  });
+  ipcMain.handle(IPC_CHANNELS.aiConfigTest, async (_event, payload: unknown) => {
+    const parsed = testAiConfigSchema.safeParse(payload);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        endpoint: "",
+        message: parsed.error.issues[0]?.message ?? "请检查配置输入",
+      };
+    }
+    return testAiConnection(resolveTestAiConfig(parsed.data));
+  });
+  ipcMain.handle(IPC_CHANNELS.aiProfileSwitch, async (_event, profileId: unknown) => {
+    if (typeof profileId !== "string" || !profileId.trim()) throw new Error("未指定模型配置");
+    return switchAiProfile(profileId);
+  });
+  ipcMain.handle(IPC_CHANNELS.aiProfileDelete, async (_event, profileId: unknown) => {
+    if (typeof profileId !== "string" || !profileId.trim()) throw new Error("未指定模型配置");
+    return deleteAiProfile(profileId);
+  });
   ipcMain.handle(IPC_CHANNELS.aiRouteChat, (_event, payload: unknown) => {
     const source = asRecord(payload);
     const text = typeof source.text === "string" ? source.text : "";
     const taskTitle = typeof source.taskTitle === "string" ? source.taskTitle : "";
     const currentStep = typeof source.currentStep === "string" ? source.currentStep : "";
+    const history: ChatHistoryItem[] = [];
+    if (Array.isArray(source.history)) {
+      for (const item of source.history.slice(-20)) {
+        if (!item || typeof item !== "object") continue;
+        const entry = item as { role?: unknown; content?: unknown };
+        if ((entry.role === "user" || entry.role === "assistant") && typeof entry.content === "string") {
+          const trimmed = entry.content.trim().slice(0, 2000);
+          if (trimmed) history.push({ role: entry.role, content: trimmed });
+        }
+      }
+    }
     return routeChat({
       text,
       taskTitle,
       currentStep,
       focusRunning: source.focusRunning === true,
+      history,
     }, loadAiConfig());
   });
   for (const [channel, mode] of [
